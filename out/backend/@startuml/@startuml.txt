@@ -1,0 +1,29 @@
+                                                                     ,------------------------.                                                                                                
+                                                                     |users                   |                                                                        ,----------------------.
+                                                                     |------------------------|                                                                        |tours                 |
+             ,----------------------.                                |<b>id</b> : INT         |                                                                        |----------------------|
+             |rooms                 |                                |email : VARCHAR(255)    |                                                                        |<b>id</b> : INT       |
+             |----------------------|                                |password : VARCHAR(255) |                                                                        |title : VARCHAR(255)  |
+             |<b>id</b> : INT       |                                |full_name : VARCHAR(255)|                                                                        |price : DECIMAL       |
+             |name : VARCHAR(255)   |                                |role : VARCHAR(50)      |                                                                        |rating : FLOAT        |
+             |type : ENUM           |                                |phone : VARCHAR(20)     |                                                                        |duration : VARCHAR(50)|
+             |created_at : TIMESTAMP|                                |address : TEXT          |                                                                        |image_path : TEXT     |
+             `----------------------'                                |avatar_url : TEXT       |                                                                        |created_at : TIMESTAMP|
+                                                                     |created_at : TIMESTAMP  |                                                                        `----------------------'
+                                                                     `------------------------'                                                                                    |           
+                                                                                                                                                                                   |           
+                                                                                                                                                                                   |           
+                         ,------------------------.   ,-------------------------.                                                         ,------------------------.               |           
+                         |messages                |   |experiences              |   ,----------------------.                              |trips                   |               |           
+                         |------------------------|   |-------------------------|   |notifications         |   ,----------------------.   |------------------------|   ,----------------------.
+,---------------------.  |<b>id</b> : INT         |   |<b>id</b> : INT          |   |----------------------|   |friendships           |   |<b>id</b> : INT         |   |news                  |
+|room_members         |  |<i>room_id</i> : INT    |   |<i>guide_id</i> : INT    |   |<b>id</b> : INT       |   |----------------------|   |<i>user_id</i> : INT    |   |----------------------|
+|---------------------|  |<i>sender_id</i> : INT  |   |title : VARCHAR(255)     |   |<i>user_id</i> : INT  |   |<b>id</b> : INT       |   |user_name : VARCHAR(255)|   |<b>id</b> : INT       |
+|<b>id</b> : INT      |  |<i>receiver_id</i> : INT|   |location : VARCHAR(255)  |   |message : TEXT        |   |<i>user_id1</i> : INT |   |user_from : VARCHAR(255)|   |<i>tour_id</i> : INT  |
+|<i>room_id</i> : INT |  |message_text : TEXT     |   |guide_name : VARCHAR(255)|   |time_str : VARCHAR(50)|   |<i>user_id2</i> : INT |   |user_avatar : TEXT      |   |title : VARCHAR(255)  |
+|<i>user_id</i> : INT |  |media_url : TEXT        |   |guide_avatar : TEXT      |   |avatar_url : TEXT     |   |status : ENUM         |   |date : VARCHAR(50)      |   |date : VARCHAR(50)    |
+|joined_at : TIMESTAMP|  |message_type : ENUM     |   |background_image : TEXT  |   |is_read : BOOLEAN     |   |action_user_id : INT  |   |location : VARCHAR(255) |   |image_path : TEXT     |
+`---------------------'  |status : ENUM           |   |likes : INT              |   |created_at : TIMESTAMP|   |created_at : TIMESTAMP|   |status : ENUM           |   |created_at : TIMESTAMP|
+                         |created_at : TIMESTAMP  |   |created_at : TIMESTAMP   |   `----------------------'   `----------------------'   |image_path : TEXT       |   `----------------------'
+                         `------------------------'   `-------------------------'                                                         |created_at : TIMESTAMP  |                           
+                                                                                                                                          `------------------------'                           

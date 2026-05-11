@@ -1,0 +1,131 @@
+@startuml
+!define table(x) class x << (T,#FFAAAA) >>
+!define primary_key(x) <b>x</b>
+!define foreign_key(x) <i>x</i>
+
+skinparam class {
+    BackgroundColor white
+    ArrowColor #2688d4
+    BorderColor #2688d4
+}
+
+table(users) {
+    primary_key(id) : INT
+    email : VARCHAR(255)
+    password : VARCHAR(255)
+    full_name : VARCHAR(255)
+    role : VARCHAR(50)
+    phone : VARCHAR(20)
+    address : TEXT
+    avatar_url : TEXT
+    created_at : TIMESTAMP
+}
+
+table(rooms) {
+    primary_key(id) : INT
+    name : VARCHAR(255)
+    type : ENUM
+    created_at : TIMESTAMP
+}
+
+table(room_members) {
+    primary_key(id) : INT
+    foreign_key(room_id) : INT
+    foreign_key(user_id) : INT
+    joined_at : TIMESTAMP
+}
+
+table(messages) {
+    primary_key(id) : INT
+    foreign_key(room_id) : INT
+    foreign_key(sender_id) : INT
+    foreign_key(receiver_id) : INT
+    message_text : TEXT
+    media_url : TEXT
+    message_type : ENUM
+    status : ENUM
+    created_at : TIMESTAMP
+}
+
+table(friendships) {
+    primary_key(id) : INT
+    foreign_key(user_id1) : INT
+    foreign_key(user_id2) : INT
+    status : ENUM
+    action_user_id : INT
+    created_at : TIMESTAMP
+}
+
+table(tours) {
+    primary_key(id) : INT
+    title : VARCHAR(255)
+    price : DECIMAL
+    rating : FLOAT
+    duration : VARCHAR(50)
+    image_path : TEXT
+    created_at : TIMESTAMP
+}
+
+table(trips) {
+    primary_key(id) : INT
+    foreign_key(user_id) : INT
+    user_name : VARCHAR(255)
+    user_from : VARCHAR(255)
+    user_avatar : TEXT
+    date : VARCHAR(50)
+    location : VARCHAR(255)
+    status : ENUM
+    image_path : TEXT
+    created_at : TIMESTAMP
+}
+
+table(experiences) {
+    primary_key(id) : INT
+    foreign_key(guide_id) : INT
+    title : VARCHAR(255)
+    location : VARCHAR(255)
+    guide_name : VARCHAR(255)
+    guide_avatar : TEXT
+    background_image : TEXT
+    likes : INT
+    created_at : TIMESTAMP
+}
+
+table(news) {
+    primary_key(id) : INT
+    foreign_key(tour_id) : INT
+    title : VARCHAR(255)
+    date : VARCHAR(50)
+    image_path : TEXT
+    created_at : TIMESTAMP
+}
+
+table(notifications) {
+    primary_key(id) : INT
+    foreign_key(user_id) : INT
+    message : TEXT
+    time_str : VARCHAR(50)
+    avatar_url : TEXT
+    is_read : BOOLEAN
+    created_at : TIMESTAMP
+}
+
+' Mối quan hệ giữa các bảng (Foreign Keys)
+users "1" -- "*" room_members : "tham gia"
+rooms "1" -- "*" room_members : "chứa"
+
+users "1" -- "*" messages : "gửi (sender_id)"
+users "1" -- "0..*" messages : "nhận (receiver_id)"
+rooms "1" -- "*" messages : "chứa"
+
+users "1" -- "*" friendships : "user_id1"
+users "1" -- "*" friendships : "user_id2"
+
+users "1" -- "*" notifications : "nhận"
+
+' Các kết nối bổ sung theo logic nghiệp vụ
+users "1" -- "*" trips : "tạo (user_id)"
+users "1" -- "*" experiences : "đăng bài (guide_id)"
+tours "1" -- "*" news : "có tin tức quảng bá"
+
+@enduml

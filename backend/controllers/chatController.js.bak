@@ -1,0 +1,161 @@
+const { pool } = require('../configs/db');
+
+exports.uploadMedia = async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+
+    const mediaUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+    res.json({ success: true, mediaUrl });
+};
+
+exports.getRooms = async (req, res) => {
+    const { userId } = req.params;
+    try {
+        // 1. Lấy danh sách các phòng từ bảng rooms (Dành cho Group và Private mới)
+        const [roomRows] = await pool.query(
+            `SELECT r.id, r.name as roomName, r.type, 
+             (SELECT message_text FROM messages WHERE room_id = r.id ORDER BY created_at DESC LIMIT 1) as lastMessage,
+             (SELECT created_at FROM messages WHERE room_id = r.id ORDER BY created_at DESC LIMIT 1) as lastTime
+             FROM rooms r
+             JOIN room_members rm ON r.id = rm.room_id
+             WHERE rm.user_id = ?`,
+            [userId]
+        );
+
+        // 2. Lấy danh sách các cuộc hội thoại cũ (Legacy 1-1 từ bảng messages nơi room_id IS NULL)
+        const [legacyRows] = await pool.query(
+            `SELECT otherUserId,
+                (SELECT message_text FROM messages 
+                 WHERE room_id IS NULL 
+                 AND ((sender_id = ? AND receiver_id = t.otherUserId) OR (sender_id = t.otherUserId AND receiver_id = ?))
+                 ORDER BY created_at DESC LIMIT 1) as lastMessage,
+                (SELECT created_at FROM messages 
+                 WHERE room_id IS NULL 
+                 AND ((sender_id = ? AND receiver_id = t.otherUserId) OR (sender_id = t.otherUserId AND receiver_id = ?))
+                 ORDER BY created_at DESC LIMIT 1) as lastTime
+             FROM (
+                 SELECT DISTINCT CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END as otherUserId
+                 FROM messages 
+                 WHERE room_id IS NULL AND (sender_id = ? OR receiver_id = ?)
+             ) t`,
+            [userId, userId, userId, userId, userId, userId, userId]
+        );
+
+        // Map data từ rooms
+        const rooms = await Promise.all(roomRows.map(async (row) => {
+            let name = row.roomName;
+            let avatarUrl = null;
+            let otherUserId = null;
+
+            if (row.type === 'private') {
+                const [members] = await pool.query(
+                    'SELECT u.full_name, u.avatar_url, u.id FROM room_members rm JOIN users u ON rm.user_id = u.id WHERE rm.room_id = ? AND rm.user_id != ?',
+                    [row.id, userId]
+                );
+                if (members.length > 0) {
+                    name = members[0].full_name;
+                    avatarUrl = members[0].avatar_url;
+                    otherUserId = members[0].id;
+                }
+            }
+
+            return {
+                id: row.id,
+                name: name || 'Group Chat',
+                avatarUrl: avatarUrl,
+                type: row.type,
+                lastMessage: row.lastMessage,
+                lastTime: row.lastTime,
+                otherUserId: otherUserId
+            };
+        }));
+
+        // Map data từ legacy 1-1
+        const legacyRooms = await Promise.all(legacyRows.map(async (row) => {
+            const [user] = await pool.query('SELECT full_name, avatar_url FROM users WHERE id = ?', [row.otherUserId]);
+            return {
+                id: row.otherUserId, // Dùng ID người kia làm fallback ID cho ChatDetail
+                name: user[0]?.full_name || 'User',
+                avatarUrl: user[0]?.avatar_url,
+                type: 'private',
+                lastMessage: row.lastMessage,
+                lastTime: row.lastTime,
+                otherUserId: row.otherUserId
+            };
+        }));
+
+        // Kết hợp và lọc trùng (ưu tiên room thật nếu đã tồn tại)
+        const combined = [...rooms];
+        legacyRooms.forEach(lr => {
+            if (!combined.some(c => c.otherUserId == lr.otherUserId)) {
+                combined.push(lr);
+            }
+        });
+
+        // Sắp xếp theo tin nhắn mới nhất
+        combined.sort((a, b) => {
+            const timeA = a.lastTime ? new Date(a.lastTime) : new Date(0);
+            const timeB = b.lastTime ? new Date(b.lastTime) : new Date(0);
+            return timeB - timeA;
+        });
+
+        res.json({ success: true, rooms: combined });
+    } catch (err) {
+        console.error('Error fetching rooms:', err);
+        res.status(500).json({ success: false, message: 'Internal Server Error' });
+    }
+};
+
+exports.getChatHistory = async (req, res) => {
+    const { userId, otherId } = req.params; // otherId can be a room ID if prefixed/determined
+    
+    try {
+        // Check if otherId is actually a Room ID (Determined by context or client)
+        // For simplicity, let's assume we fetch by Room ID if possible
+        const [roomRows] = await pool.query(
+            'SELECT room_id FROM room_members WHERE (user_id = ? AND room_id = ?) OR (room_id = ?)',
+            [userId, otherId, otherId]
+        );
+
+        let query = '';
+        let params = [];
+
+        if (roomRows.length > 0) {
+            // It's a room
+            query = `SELECT m.*, u.full_name as senderName FROM messages m 
+                     JOIN users u ON m.sender_id = u.id
+                     WHERE m.room_id = ? 
+                     ORDER BY m.created_at ASC`;
+            params = [otherId];
+        } else {
+            // Fallback to 1-1 logic
+            query = `SELECT m.*, u.full_name as senderName FROM messages m 
+                     JOIN users u ON m.sender_id = u.id
+                     WHERE (m.sender_id = ? AND m.receiver_id = ?) 
+                        OR (m.sender_id = ? AND m.receiver_id = ?) 
+                     ORDER BY m.created_at ASC`;
+            params = [userId, otherId, otherId, userId];
+        }
+
+        const [rows] = await pool.query(query, params);
+        
+        const messages = rows.map(row => ({
+            id: row.id,
+            roomId: row.room_id,
+            senderId: row.sender_id,
+            senderName: row.senderName,
+            receiverId: row.receiver_id,
+            text: row.message_text,
+            mediaUrl: row.media_url,
+            type: row.message_type,
+            status: row.status,
+            timestamp: row.created_at
+        }));
+        
+        res.json({ success: true, messages });
+    } catch (err) {
+        console.error('Error fetching chat history:', err);
+        res.status(500).json({ success: false, message: 'Internal Server Error' });
+    }
+};
